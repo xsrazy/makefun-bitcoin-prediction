@@ -80,6 +80,24 @@ REASON_SENTENCES: tuple[str, ...] = (
 )
 
 
+def sanity_check_prediction(price_usd: int, live_usd: int) -> None:
+    """Guard the hardcoded prediction against a typo-level mistake.
+
+    A one-day prediction should sit within 20 percent of the live price
+    the build was based on: a bigger gap would mean the constant was
+    mistyped or the market snapshot was stale. The chosen $55,200 is
+    about 3 percent above the live $53,585, far inside the band.
+    """
+    if price_usd <= 0 or live_usd <= 0:
+        raise ValueError("prices must be positive whole-dollar amounts")
+    drift = abs(price_usd - live_usd) / live_usd
+    if drift > 0.20:
+        raise ValueError(
+            f"predicted price ${price_usd:,} is {drift:.1%} away from "
+            f"the live price ${live_usd:,}; refusing to write the entry"
+        )
+
+
 def format_price_usd(price_usd: int) -> str:
     """Format a whole-dollar price with a dollar sign and thousands separators.
 
@@ -134,6 +152,7 @@ def write_entry(output_dir: Path) -> Path:
 
 def main() -> int:
     """Entry point: write the prediction file and report what was written."""
+    sanity_check_prediction(PREDICTED_PRICE_USD, LIVE_PRICE_USD_AT_BUILD)
     target = write_entry(resolve_output_dir())
     print(f"Wrote prediction to {target}")
     print(f"Predicted Bitcoin close tomorrow: {format_price_usd(PREDICTED_PRICE_USD)}")
